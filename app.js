@@ -1,6 +1,6 @@
 const KEY = 'setgo';
 const app = document.getElementById('app');
-const vazio = { nome: '', objetivo: 'hipertrofia', plano: 'fem', local: 'a', hist: [], atual: null, trocas: {}, medidas: [], freq: 3, cicloInicio: null };
+const vazio = { nome: '', objetivo: 'hipertrofia', plano: 'fem', local: 'a', hist: [], atual: null, trocas: {}, medidas: [], freq: 3, cicloInicio: null, nivel: 'iniciante', tempo: 60, foco: 'equilibrado', evitar: [] };
 let S;
 try { S = { ...vazio, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { S = { ...vazio }; }
 if (S.atual && !S.atual.ids) S.atual = null; // formato de versões anteriores
@@ -64,9 +64,45 @@ const foto = (id, cls) => {
 const botaoIcone = (acao, ic, rotulo, v = '') => `<button class="ic" data-a="${acao}" data-v="${v}" aria-label="${rotulo}">${icone(I[ic])}</button>`;
 const chip = (acao, v, texto, on) => `<button class="chip" data-a="${acao}" data-v="${v}" aria-pressed="${on}">${texto}</button>`;
 
+// o que cada dor tira do treino
+const DORES = {
+  joelho: ['Leg_Extensions', 'Hack_Squat', 'Split_Squat_with_Dumbbells', 'Bodyweight_Walking_Lunge', 'Freehand_Jump_Squat', 'Step-up_with_Knee_Raise', 'Floor_Glute-Ham_Raise', 'Natural_Glute_Ham_Raise'],
+  lombar: ['Barbell_Squat', 'Romanian_Deadlift', 'Stiff-Legged_Dumbbell_Deadlift', 'Bent_Over_Barbell_Row', 'Bent_Over_Two-Dumbbell_Row', 'Pull_Through', 'Hyperextensions_With_No_Hyperextension_Bench', 'Flutter_Kicks'],
+  ombro: ['Dumbbell_Shoulder_Press', 'Arnold_Dumbbell_Press', 'Shoulder_Press_-_With_Bands', 'Front_Dumbbell_Raise', 'EZ-Bar_Skullcrusher', 'Bench_Dips', 'Dips_-_Triceps_Version', 'Pullups', 'Chin-Up', 'Decline_Push-Up'],
+};
+// exercícios que pedem mais técnica: ficam fora do nível iniciante
+const AVANCADOS = ['Barbell_Squat', 'Bent_Over_Barbell_Row', 'Freehand_Jump_Squat', 'Natural_Glute_Ham_Raise', 'Floor_Glute-Ham_Raise', 'Pullups', 'Chin-Up', 'Dips_-_Triceps_Version', 'Decline_Push-Up', 'EZ-Bar_Skullcrusher'];
+const NIVEIS = { iniciante: 'Iniciante', intermediario: 'Intermediário', avancado: 'Avançado' };
+const FOCOS = { equilibrado: 'Equilibrado', inferiores: 'Glúteos e pernas', superiores: 'Superiores', abdomen: 'Abdômen' };
+const GRUPOS_FOCO = { inferiores: ['gluteos', 'quadriceps', 'posterior'], superiores: ['costas', 'ombro', 'peito'], abdomen: ['abdomen'] };
+const vetado = id => S.evitar.some(d => DORES[d].includes(id)) || (S.nivel === 'iniciante' && AVANCADOS.includes(id));
+
+// treino sugerido a partir do que a pessoa preencheu
+function sugerido(local, dia) {
+  const serve = (x, fora) => CATALOGO[x].local.includes(local) && !vetado(x) && !fora.includes(x);
+  const base = DIAS[S.plano][local][dia].ex, ids = [];
+  for (const id of base) {
+    if (serve(id, ids)) { ids.push(id); continue; }
+    const m = CATALOGO[id].m;
+    const troca = [m, PARENTES[m]].flatMap(g => Object.keys(CATALOGO).filter(x => CATALOGO[x].m === g)).find(x => serve(x, [...ids, ...base]));
+    if (troca) ids.push(troca);
+  }
+  const qtd = { 30: 4, 45: 5, 60: 6, 75: 7 }[S.tempo];
+  // o foco entra logo no começo, para não ser cortado quando o tempo é curto
+  const grupos = GRUPOS_FOCO[S.foco] || [];
+  const extra = grupos.flatMap(g => Object.keys(CATALOGO).filter(x => CATALOGO[x].m === g)).find(x => serve(x, ids));
+  if (extra) ids.splice(2, 0, extra);
+  const reserva = Object.keys(CATALOGO).filter(x => [...grupos, ...base.map(b => CATALOGO[b].m)].includes(CATALOGO[x].m));
+  // com muitas restrições, completa com outros grupos
+  for (const g of ['gluteos', 'abdomen', 'posterior', 'panturrilha', 'costas', 'biceps', 'peito', 'quadriceps']) reserva.push(...Object.keys(CATALOGO).filter(x => CATALOGO[x].m === g));
+  for (const x of reserva) if (ids.length < qtd && serve(x, ids)) ids.push(x);
+  return ids.slice(0, qtd);
+}
+
 // séries, repetições e descanso ajustados ao objetivo
 function ficha(id) {
   const e = { id, ...CATALOGO[id] };
+  e.series = Math.max(2, e.series + { iniciante: -1, intermediario: 0, avancado: 1 }[S.nivel]);
   if (e.reps.endsWith(' s')) return e;
   const cada = e.reps.endsWith(' cada') ? ' cada' : '';
   if (S.objetivo === 'forca') return { ...e, series: e.series + 1, reps: `5-8${cada}`, desc: e.desc + 30 };
@@ -82,14 +118,14 @@ function proximoDia() {
 }
 const diaAtual = () => diaSel ?? proximoDia();
 const chaveTroca = () => `${S.plano}-${S.local}-${diaAtual()}`;
-const listaDoDia = () => (S.trocas[chaveTroca()] || DIAS[S.plano][S.local][diaAtual()].ex).filter(id => CATALOGO[id]);
+const listaDoDia = () => (S.trocas[chaveTroca()] || sugerido(S.local, diaAtual())).filter(id => CATALOGO[id]);
 function guardarLista(ids) { S.trocas[chaveTroca()] = ids; salvar(); }
 
 // três exercícios equivalentes: mesmo músculo, mesmo lugar, fora do treino
 const PARENTES = { gluteos: 'posterior', posterior: 'gluteos', quadriceps: 'gluteos', costas: 'biceps', biceps: 'costas', peito: 'triceps', triceps: 'peito', ombro: 'peito', panturrilha: 'quadriceps', abdomen: 'gluteos' };
 function variacoes(id, lista) {
   const local = S.atual && tela === 'trocar' && trocando?.treino ? S.atual.local : S.local;
-  const pega = m => Object.keys(CATALOGO).filter(x => CATALOGO[x].m === m && CATALOGO[x].local.includes(local) && !lista.includes(x));
+  const pega = m => Object.keys(CATALOGO).filter(x => CATALOGO[x].m === m && CATALOGO[x].local.includes(local) && !lista.includes(x) && !vetado(x));
   const todos = pega(CATALOGO[id].m);
   if (todos.length < 3) todos.push(...pega(PARENTES[CATALOGO[id].m]));
   return todos.slice(0, 3);
@@ -317,6 +353,12 @@ const TELAS = {
     <p>${{ hipertrofia: 'Ganhar volume, força e definição.', forca: 'Mais carga, menos repetições e descanso maior.', condicionamento: 'Mais repetições e descanso curto.' }[S.objetivo]}</p>
     <h2>Treinos por semana</h2><div class="chips">${[2, 3, 4, 5].map(n => chip('freq', n, `${n}×`, S.freq === n)).join('')}</div>
     <h2>Semana do ciclo</h2><div class="chips">${[1, 2, 3, 4].map(n => chip('semana', n, `${n}ª`, c.semana === n)).join('')}</div>
+    <h2>Seu nível</h2><div class="chips">${Object.entries(NIVEIS).map(([k, t]) => chip('nivel', k, t, S.nivel === k)).join('')}</div>
+    <h2>Tempo por treino</h2><div class="chips">${[30, 45, 60, 75].map(n => chip('tempo', n, `${n} min`, S.tempo === n)).join('')}</div>
+    <h2>Quer focar em</h2><div class="chips">${Object.entries(FOCOS).map(([k, t]) => chip('foco', k, t, S.foco === k)).join('')}</div>
+    <h2>Sente dor em algum lugar?</h2><div class="chips">${[['joelho', 'Joelho'], ['lombar', 'Lombar'], ['ombro', 'Ombro']].map(([k, t]) => chip('evitar', k, t, S.evitar.includes(k))).join('')}</div>
+    ${S.evitar.length ? '<p class="dica">Tiramos os exercícios que mais forçam essa região. Dor que persiste precisa de médico ou fisioterapeuta.</p>' : ''}
+    <button class="pri" data-a="gerar">Gerar meu treino</button>
     <h2 class="com-ic">${icone(I.agenda, 20)}Organização semanal</h2>${organizacao()}
     <div class="bloco"><h2>Dicas de ouro</h2><ul class="ouro">${['Mantenha a técnica correta.', 'Progrida a carga aos poucos: 2,5 a 5 kg.', 'Descanse 45 a 120 s entre as séries.', 'Alimente-se bem, com boa ingestão de proteína.', 'Cuide do sono e da hidratação.'].map(t => `<li>${icone(I.ok, 18)}${t}</li>`).join('')}</ul></div>`;
   },
@@ -446,6 +488,14 @@ const acoes = {
   ver: v => { if (tela !== 'exercicio') voltaEx = tela; visto = v; abaEx = 'execucao'; ir('exercicio'); },
   sairEx: () => voltar(voltaEx),
   voltar: v => voltar(v),
+  nivel: v => { S.nivel = v; salvar(); render(); },
+  tempo: v => { S.tempo = Number(v); salvar(); render(); },
+  foco: v => { S.foco = v; salvar(); render(); },
+  evitar: v => { S.evitar = S.evitar.includes(v) ? S.evitar.filter(x => x !== v) : [...S.evitar, v]; salvar(); render(); },
+  gerar: () => {
+    if (Object.keys(S.trocas).length && !confirm('Gerar de novo desfaz as trocas que você fez. Continuar?')) return;
+    S.trocas = {}; salvar(); abaPlano = diaSel = 0; ir('treinos');
+  },
   freq: v => { S.freq = Number(v); salvar(); render(); },
   semana: v => { S.cicloInicio = inicioSemana(inicioSemana() - (v - 1) * 7 * 864e5 + 432e5); salvar(); render(); },
   verRegistro: v => { registro = Number(v); ir('registro'); },
