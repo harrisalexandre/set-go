@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="logo.png" alt="SET GO" width="160">
+<img src="icon-512.png" alt="SET GO" width="160">
 
 # SET GO
 
