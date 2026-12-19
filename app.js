@@ -56,8 +56,10 @@ const I = {
 };
 const foto = (id, cls) => {
   const rotulo = `role="img" aria-label="Execução: ${CATALOGO[id].nome}"`;
+  if (MINHAS[id] && cls === 'fundo') return `<div class="foto ${cls}"><img src="${MINHAS[id]}" alt=""></div>`;
   if (S.plano !== 'fem') return `<div class="foto ${cls}" ${rotulo}><img src="img/${id}_0.jpg" alt="" loading="lazy"><img src="img/${id}_1.jpg" alt="" loading="lazy"></div>`;
   if (cls === 'fundo' && !FOTOS_F.includes(id)) return `<div class="foto ${cls}"><img src="img/f/Goblet_Squat.jpg" alt=""></div>`;
+  if (MINHAS[id]) return `<div class="foto real ${cls}" ${rotulo}><img src="${MINHAS[id]}" alt=""></div>`;
   // foto real (início e fim na mesma imagem) vale mais que a gerada
   if (FOTOS_REAIS.includes(id)) return `<div class="foto real ${cls}" ${rotulo}><img src="img/r/${id}.jpg" alt="" loading="lazy"></div>`;
   if (FOTOS_F.includes(id)) return `<div class="foto ${cls}" ${rotulo}><img src="img/f/${id}.jpg" alt="" loading="lazy"></div>`;
@@ -254,11 +256,14 @@ const TELAS = {
     return `
     <div class="topo">${botaoIcone('sairEx', 'voltar', 'Voltar')}<strong>${e.nome}</strong><span class="ic vazio"></span></div>
     ${foto(id, 'grande')}
-    ${S.plano === 'fem' && FOTOS_REAIS.includes(id) ? `<p class="credito">${CREDITO}</p>` : ''}
+    ${S.plano === 'fem' && FOTOS_REAIS.includes(id) && !MINHAS[id] ? `<p class="credito">${CREDITO}</p>` : ''}
     <div class="chips">${[['execucao', 'Execução'], ['dicas', 'Dicas'], ['musculos', 'Músculos']].map(([k, t]) => chip('abaEx', k, t, abaEx === k)).join('')}</div>
     ${conteudo[abaEx]}
     <div class="bloco series-card"><div><h2>Séries</h2><p>${e.series} × ${e.reps.replace('-', '–')}${e.reps.endsWith(' s') ? '' : ' rep'} · descanso ${e.desc} s</p></div>${boneco(e.m)}</div>
     ${noTreino ? `<button class="pri" data-a="concluirEx">${icone(I.ok, 18)} Concluir exercício</button>` : ''}
+    <button class="sec" data-a="minhaFoto">${MINHAS[id] ? 'Trocar minha foto' : 'Usar uma foto minha'}</button>
+    ${MINHAS[id] ? '<button class="sec" data-a="tirarFoto">Remover minha foto</button>' : ''}
+    <input type="file" id="foto" accept="image/*" hidden>
     <button class="sec" data-a="substituir" data-v="${id}">${icone(I.trocar, 18)} Substituir exercício</button>`;
   },
 
@@ -500,6 +505,8 @@ const acoes = {
     if (Object.keys(S.trocas).length && !confirm('Gerar de novo desfaz as trocas que você fez. Continuar?')) return;
     S.trocas = {}; salvar(); abaPlano = diaSel = 0; ir('treinos');
   },
+  minhaFoto: () => document.getElementById('foto').click(),
+  tirarFoto: async () => { if (confirm('Remover sua foto deste exercício?')) { await apagarFoto(visto); render(); } },
   freq: v => { S.freq = Number(v); salvar(); render(); },
   semana: v => { S.cicloInicio = inicioSemana(inicioSemana() - (v - 1) * 7 * 864e5 + 432e5); salvar(); render(); },
   verRegistro: v => { registro = Number(v); ir('registro'); },
@@ -613,6 +620,10 @@ app.addEventListener('input', e => {
   salvar();
 });
 app.addEventListener('change', async e => {
+  if (e.target.id === 'foto' && e.target.files[0]) {
+    try { await guardarFoto(visto, e.target.files[0]); render(); } catch { alert('Não consegui guardar a foto. Veja se há espaço no celular.'); }
+    return;
+  }
   if (e.target.id !== 'arq' || !e.target.files[0]) return;
   try {
     const n = JSON.parse(await e.target.files[0].text());
@@ -624,4 +635,5 @@ app.addEventListener('change', async e => {
 });
 
 render();
+carregarFotos().then(() => Object.keys(MINHAS).length && render()).catch(() => {});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
