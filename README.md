@@ -44,6 +44,7 @@ Publicação automática no GitHub Pages a cada push na `main`.
 ## Créditos
 
 - Ideia inspirada no [openGym](https://github.com/DuarteSantos8/openGym) (código próprio).
+- Fotos reais nos aparelhos (`img/r/`): George Stepanek, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Weight_training_exercises), [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), sem alteração.
 - Fotos com mulher: geradas por IA (Kling). Demais fotos: [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (domínio público).
 - Desenho dos músculos: [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter) (MIT).
 

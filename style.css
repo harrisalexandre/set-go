@@ -163,3 +163,17 @@ html,body{overflow-x:hidden;overscroll-behavior:none;width:100%}
 body{touch-action:pan-y}
 main{overflow-x:clip}
 .chips.rola{touch-action:pan-x pan-y;overscroll-behavior-x:contain}
+
+/* fotos reais com início e fim lado a lado: mostra inteira */
+.foto.real{background:var(--card)}.foto.real img{object-fit:contain}
+.mini.real{width:74px}.grande.real{height:min(40vh,300px)}
+.credito{font-size:10px;text-align:right;margin-top:-6px}
+/* esquema dos pés */
+.pes-grande{width:100%;height:auto;margin:10px 0 4px}
+.chapa{fill:#101213;stroke:#4a4f4b;stroke-width:2}.friso{stroke:#24282a;stroke-width:3}
+.tenis{fill:#2c3033;stroke:var(--txt);stroke-width:1.6}.cadarco{stroke:var(--txt);stroke-width:1.6;fill:none}
+.guia{stroke:var(--ac);stroke-width:2;stroke-dasharray:5 4;fill:none}
+.pes-grande text{fill:var(--txt);font:700 13px Manrope,sans-serif;text-anchor:middle}
+.pes-grade{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.pes-grade.tres{grid-template-columns:repeat(3,1fr);gap:8px}
+.pes-grade svg{width:100%;height:auto}.pes-grade figcaption{text-align:center;margin-top:4px}.pes-grade b{font-size:13px}
+.erros h2{color:#ff6b5c}.erros .chapa{stroke:#ff6b5c}.alerta{stroke:#ff6b5c;stroke-width:3;stroke-dasharray:6 4}

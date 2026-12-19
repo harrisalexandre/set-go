@@ -58,6 +58,8 @@ const foto = (id, cls) => {
   const rotulo = `role="img" aria-label="Execução: ${CATALOGO[id].nome}"`;
   if (S.plano !== 'fem') return `<div class="foto ${cls}" ${rotulo}><img src="img/${id}_0.jpg" alt="" loading="lazy"><img src="img/${id}_1.jpg" alt="" loading="lazy"></div>`;
   if (cls === 'fundo' && !FOTOS_F.includes(id)) return `<div class="foto ${cls}"><img src="img/f/Goblet_Squat.jpg" alt=""></div>`;
+  // foto real (início e fim na mesma imagem) vale mais que a gerada
+  if (FOTOS_REAIS.includes(id)) return `<div class="foto real ${cls}" ${rotulo}><img src="img/r/${id}.jpg" alt="" loading="lazy"></div>`;
   if (FOTOS_F.includes(id)) return `<div class="foto ${cls}" ${rotulo}><img src="img/f/${id}.jpg" alt="" loading="lazy"></div>`;
   return `<div class="foto sem ${cls}">${boneco(CATALOGO[id].m)}</div>`;
 };
@@ -246,12 +248,13 @@ const TELAS = {
     const passos = [regular, ...postura.split(/(?<=\.)\s+/)];
     const conteudo = {
       execucao: `<ol class="passos">${passos.map(p => `<li>${p}</li>`).join('')}</ol>`,
-      dicas: `<div class="bloco"><h2>Evite</h2><p>${evite}</p></div><div class="bloco"><h2>Sempre</h2><p>Controle a descida, solte o ar na força e pare se sentir dor na articulação. Na dúvida, chame o instrutor.</p></div>`,
+      dicas: `${PES[id] ? esquemaPes(PES[id]) : ''}<div class="bloco"><h2>${PES[id] ? 'Também evite' : 'Evite'}</h2><p>${evite}</p></div><div class="bloco"><h2>Sempre</h2><p>Controle a descida, solte o ar na força e pare se sentir dor na articulação. Na dúvida, chame o instrutor.</p></div>`,
       musculos: `<div class="bloco centro">${boneco(e.m)}<h2>${NOMES[e.m]}</h2><p>Músculo principal em vermelho.</p></div>`,
     };
     return `
     <div class="topo">${botaoIcone('sairEx', 'voltar', 'Voltar')}<strong>${e.nome}</strong><span class="ic vazio"></span></div>
     ${foto(id, 'grande')}
+    ${S.plano === 'fem' && FOTOS_REAIS.includes(id) ? `<p class="credito">${CREDITO}</p>` : ''}
     <div class="chips">${[['execucao', 'Execução'], ['dicas', 'Dicas'], ['musculos', 'Músculos']].map(([k, t]) => chip('abaEx', k, t, abaEx === k)).join('')}</div>
     ${conteudo[abaEx]}
     <div class="bloco series-card"><div><h2>Séries</h2><p>${e.series} × ${e.reps.replace('-', '–')}${e.reps.endsWith(' s') ? '' : ' rep'} · descanso ${e.desc} s</p></div>${boneco(e.m)}</div>
@@ -397,6 +400,7 @@ const TELAS = {
     <div class="pe"><button class="sec" data-a="exportar">Salvar backup</button><button class="sec" data-a="importar">Restaurar</button></div>
     <button class="sec" data-a="restaurarTreinos">Voltar aos exercícios sugeridos</button>
     ${botaoInstalar()}
+    <p class="credito">${CREDITO}</p>
     <input type="file" id="arq" accept="application/json" hidden>
     ${nav()}`,
 };
@@ -485,7 +489,7 @@ const acoes = {
   abrirDia: v => { doInicio = true; abaPlano = diaSel = Number(v); ir('treinos'); },
   abaProg: v => { abaProg = v; render(); },
   abaEx: v => { abaEx = v; render(); },
-  ver: v => { if (tela !== 'exercicio') voltaEx = tela; visto = v; abaEx = 'execucao'; ir('exercicio'); },
+  ver: (v, b) => { if (tela !== 'exercicio') voltaEx = tela; visto = v; abaEx = b.classList.contains('duvida') && PES[v] ? 'dicas' : 'execucao'; ir('exercicio'); },
   sairEx: () => voltar(voltaEx),
   voltar: v => voltar(v),
   nivel: v => { S.nivel = v; salvar(); render(); },
