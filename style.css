@@ -29,7 +29,7 @@ button{cursor:pointer;border:0;background:none}button:disabled{opacity:.4;cursor
 .lista li{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:7px 8px 7px 7px}
 .lista li>span{flex:1;min-width:0;font-weight:800;line-height:1.25}
 .lista .nada{padding:14px;color:var(--mut)}
-.lista .reg{padding:12px 14px}.reg b{width:52px;color:var(--ac);line-height:1.2;font-weight:800}.reg em{font-style:normal;font-weight:800;font-size:13px}
+.lista button.reg{padding:5px 6px}.reg b{width:52px;color:var(--ac);line-height:1.2;font-weight:800}.reg em{font-style:normal;font-weight:800;font-size:13px}
 .inicio .sec{min-height:46px}
 .nota{text-align:center;font-size:12px}.nota.esq{text-align:left}
 
@@ -100,8 +100,8 @@ nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:re
 nav button{height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:600;color:var(--mut)}
 nav [aria-current]{color:var(--ac)}
 
-.lista li>button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:52px}
-.lista li>button span{flex:1;font-weight:800;line-height:1.25}
+.lista li>button:not(.ver):not(.ic){display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:52px}
+.lista li>button:not(.ver):not(.ic) span{flex:1;font-weight:800;line-height:1.25}
 .bola{width:44px;height:44px;flex:none;border-radius:50%;background:var(--ac);color:var(--bg);display:flex;align-items:center;justify-content:center}
 .consistencia{display:flex;gap:14px;align-items:center}.consistencia .bola{background:var(--line);color:var(--mut)}.consistencia .bola.cheia{background:var(--ac);color:var(--bg)}
 .heroi{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;flex:none}
@@ -118,7 +118,7 @@ nav [aria-current]{color:var(--ac)}
 .hoje button:first-child{flex:1;text-align:left}.hoje b{font-size:17px}
 .play{width:48px;height:48px;border-radius:50%;background:var(--ac);color:var(--bg);display:flex;align-items:center;justify-content:center;flex:none}
 .numeros svg{color:var(--ac);margin:0 auto 4px;display:block}
-.progresso{height:8px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden}.progresso span{display:block;height:100%;background:var(--ac)}
+.trilho{height:8px;border-radius:4px;background:var(--line);margin-top:10px;overflow:hidden}.trilho span{display:block;height:100%;background:var(--ac)}
 .semana{display:flex;flex-direction:column;gap:6px}.semana p{display:flex;gap:10px;color:var(--txt)}
 .semana b{width:56px;text-align:center;background:var(--ac);color:var(--bg);border-radius:10px;padding:6px 0}.semana span{flex:1;background:var(--card);border-radius:10px;padding:6px 12px}
 .passos{list-style:none;counter-reset:p;display:flex;flex-direction:column;gap:10px}
@@ -153,3 +153,7 @@ input:focus,input:focus-visible{outline:none}
 form input:focus,.serie input:focus{border-color:var(--ac)}
 .campo input:focus{border:0}
 .busca:focus-within{box-shadow:inset 0 0 0 1px var(--ac)}
+
+.numeros.toque button{background:var(--card);border-radius:16px;padding:14px 8px;border:1px solid var(--line);min-width:0}
+.festa{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:36px 0 16px}
+.festa .bola{width:88px;height:88px}
