@@ -145,3 +145,11 @@ nav{padding-bottom:var(--baixo)}
 /* entrada centralizada na altura da tela */
 main.entrada{min-height:calc(100dvh - var(--topo));justify-content:center}
 main.entrada h1{padding-top:0}
+
+/* toque no celular: sem destaque do navegador; campo em foco muda só a borda */
+*{-webkit-tap-highlight-color:transparent}
+button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+input:focus,input:focus-visible{outline:none}
+form input:focus,.serie input:focus{border-color:var(--ac)}
+.campo input:focus{border:0}
+.busca:focus-within{box-shadow:inset 0 0 0 1px var(--ac)}
