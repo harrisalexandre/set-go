@@ -1,163 +1,270 @@
 const KEY = 'setgo';
 const app = document.getElementById('app');
-const vazio = { plano: 'masc', hist: [], atual: null };
+const vazio = { nome: '', objetivo: 'hipertrofia', plano: 'fem', local: 'a', hist: [], atual: null, trocas: {} };
 let S;
 try { S = { ...vazio, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { S = { ...vazio }; }
+if (S.atual && !S.atual.ids) S.atual = null; // formato de versões anteriores
 const salvar = () => localStorage.setItem(KEY, JSON.stringify(S));
+// tela atual e o que é só da sessão
+let tela = 'inicio', diaSel = null, trocando = null, escolha = null, filtroGrupo = '', busca = '', filtroLocal = '';
+let fimDescanso = 0, relogio;
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const data = t => new Date(t).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
-const dia = (plano, id) => PLANOS[plano].find(d => d.id === id);
-let aba = 'hoje', sel = null, fimDescanso = 0, totalDescanso = 0, relogio;
-// boneco com o músculo trabalhado em vermelho
+const data = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+const num = v => Number(String(v ?? '').replace(',', '.')) || 0;
+const kgTxt = v => v.toLocaleString('pt-BR');
+const inicioSemana = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+const LOCAIS = { a: 'Academia', c: 'Casa' };
+const OBJETIVOS = { hipertrofia: 'Hipertrofia', forca: 'Força', condicionamento: 'Condicionamento' };
+
+// desenho do corpo com o músculo trabalhado em vermelho
 const COSTAS = ['costas', 'triceps', 'posterior', 'gluteos', 'panturrilha'];
-const AREA = {
-  peito: 'M19 26h10v10H19zM31 26h10v10H31z', ombro: 'M11 24h8v9h-8zM41 24h8v9h-8z',
-  biceps: 'M10 34h7v13h-7zM43 34h7v13h-7z', triceps: 'M10 33h7v14h-7zM43 33h7v14h-7z',
-  costas: 'M19 26h22l-6 26H25z', abdomen: 'M24 38h12v20H24z',
-  gluteos: 'M19 58h10v14H19zM31 58h10v14H31z', quadriceps: 'M19 66h10v30H19zM31 66h10v30H31z',
-  posterior: 'M19 72h10v24H19zM31 72h10v24H31z', panturrilha: 'M20 101h8v20h-8zM32 101h8v20h-8z',
+const PARTES = {
+  peito: ['chest'], ombro: ['deltoids'], biceps: ['biceps'], triceps: ['triceps'], costas: ['upper-back', 'trapezius'],
+  abdomen: ['abs', 'obliques'], gluteos: ['gluteal'], quadriceps: ['quadriceps'], posterior: ['hamstring'], panturrilha: ['calves'],
 };
 const NOMES = { peito: 'Peito', ombro: 'Ombros', biceps: 'Bíceps', triceps: 'Tríceps', costas: 'Costas', abdomen: 'Abdômen', gluteos: 'Glúteos', quadriceps: 'Quadríceps', posterior: 'Posterior', panturrilha: 'Panturrilha' };
-const CORPO = 'M30 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18zM22 22h16l11 5 4 37-6 1-6-27-1 18 3 14-2 30-1 34h-8l-1-34-1-24-1 24-1 34h-8l-1-34-2-30 3-14-1-18-6 27-6-1 4-37z';
-// círculo com o trecho do corpo onde fica o músculo
-const PERNAS = ['gluteos', 'quadriceps', 'posterior', 'panturrilha'];
-let ids = 0;
 const boneco = m => {
-  const id = `m${ids++}`;
-  const vb = m === 'panturrilha' ? '10 82 40 40' : PERNAS.includes(m) ? '8 54 44 44' : '6 16 48 48';
-  return `<svg class="musculo" viewBox="${vb}" role="img" aria-label="${NOMES[m]}, ${COSTAS.includes(m) ? 'de costas' : 'de frente'}">
-    <clipPath id="${id}"><path d="${CORPO}"/></clipPath><path class="pele" d="${CORPO}"/><path class="musc" clip-path="url(#${id})" d="${AREA[m]}"/></svg>`;
+  const corpo = CORPOS[`${S.plano}_${COSTAS.includes(m) ? 'c' : 'f'}`];
+  const caminho = slugs => slugs.flatMap(x => corpo[x] || []).map(d => `<path d="${d}"/>`).join('');
+  const resto = Object.keys(corpo).filter(x => !PARTES[m].includes(x));
+  return `<svg class="musculo" role="img" aria-label="${NOMES[m]}, ${COSTAS.includes(m) ? 'de costas' : 'de frente'}">
+    <g class="pele">${caminho(resto)}</g><g class="musc">${caminho(PARTES[m])}</g></svg>`;
 };
-const foto = (e, cls) => `<div class="foto ${cls}" role="img" aria-label="Execução: ${e.nome}"><img src="img/${e.id}_0.jpg" alt=""><img src="img/${e.id}_1.jpg" alt=""></div>`;
-const repsTxt = e => e.reps.endsWith(' s') ? e.reps : `${e.reps} rep`;
-const minutos = d => Math.round(d.ex.reduce((t, e) => t + e.series * (e.desc + 40), 0) / 300) * 5;
-const tracos = (feitos, total) => `<div class="tracos">${Array.from({ length: total }, (_, i) => `<span class="${i < feitos ? 'ok' : ''}"></span>`).join('')}</div>`;
-const PLANO_INFO = {
-  masc: ['ganhar força e massa muscular', 'tronco e braços maiores, pernas mais fortes'],
-  fem: ['ganhar volume, força e definição', 'pernas e glúteos mais firmes'],
-};
-const bloco = (titulo, itens) => `<div class="bloco"><h3>${titulo}</h3><ul>${itens.map(i => `<li>${i}</li>`).join('')}</ul></div>`;
-const guia = () => `<section>
-  <h1>Guia</h1>
-  ${bloco('Seu plano', [`<b>Objetivo:</b> ${PLANO_INFO[S.plano][0]}`, '<b>Frequência:</b> 3× por semana', '<b>Nível:</b> iniciante a intermediário'])}
-  ${bloco('Como organizar na semana', ['<b>Segunda:</b> Treino A', '<b>Quarta:</b> Treino B', '<b>Sexta:</b> Treino C'])}
-  ${bloco('Progressão de carga', ['Comece com uma carga que permita fazer o mínimo de repetições.', 'Aumente 2,5 a 5 kg quando fizer o máximo de repetições com boa técnica.', 'Execução controlada: 2 s descendo, 1 s subindo.'])}
-  ${bloco('Dicas de ouro', ['Mantenha a técnica correta.', 'Descanse 45 a 120 s entre as séries.', 'Alimente-se bem, com boa ingestão de proteína.', 'Cuide do sono e da hidratação.'])}
-  ${bloco('O que esperar', ['<b>4 semanas:</b> mais força e adaptação.', `<b>8 semanas:</b> ${PLANO_INFO[S.plano][1]}.`, '<b>12 semanas ou mais:</b> ganho visível de volume e definição.'])}
-  <p><small>Os prazos variam de pessoa para pessoa. Com dor ou problema de saúde, procure orientação profissional.</small></p>
-</section>`;
-
-const inicioSemana = () => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
-
-const base = () => PLANOS[S.plano].filter(d => d.id.length === 1);
-const variacoes = letra => PLANOS[S.plano].filter(d => d.id[0] === letra);
-
-function proximo() {
-  const ult = S.hist.findLast(h => h.plano === S.plano);
-  const dias = base();
-  const letra = ult ? dias[(dias.findIndex(d => d.id === ult.dia[0]) + 1) % dias.length].id : 'A';
-  // alterna as variações: a próxima depois da última usada
-  const vars = variacoes(letra);
-  const usada = S.hist.findLast(h => h.plano === S.plano && h.dia[0] === letra);
-  return usada ? vars[(vars.findIndex(d => d.id === usada.dia) + 1) % vars.length].id : letra;
+// aproxima cada desenho na região do músculo (só dá para medir depois de estar na tela)
+function enquadrar() {
+  app.querySelectorAll('.musculo').forEach(svg => {
+    const b = svg.querySelector('.musc').getBBox();
+    const lado = Math.max(b.width, b.height) * 1.3;
+    svg.setAttribute('viewBox', `${b.x + b.width / 2 - lado / 2} ${b.y + b.height / 2 - lado / 2} ${lado} ${lado}`);
+  });
 }
 
-// últimas cargas usadas neste exercício
-function anterior(exId) {
-  for (let i = S.hist.length - 1; i >= 0; i--) if (S.hist[i].ex[exId]) return S.hist[i].ex[exId];
+const icone = (p, s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const I = {
+  casa: '<path d="M3 11l9-8 9 8M5 10v10h14V10"/>', peso: '<path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>', barras: '<path d="M5 20v-6M12 20V4M19 20v-10"/>',
+  relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', livro: '<path d="M4 5a8 4 0 0 1 8 0 8 4 0 0 1 8 0v14a8 4 0 0 0-8 0 8 4 0 0 0-8 0z"/>',
+  trocar: '<path d="M4 8h14l-4-4M20 16H6l4 4"/>', ok: '<path d="M5 12l5 5 9-10"/>', voltar: '<path d="M15 5l-7 7 7 7"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  lupa: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', ajustes: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+};
+const foto = (id, cls) => `<div class="foto ${cls}" role="img" aria-label="Execução: ${CATALOGO[id].nome}">${S.plano === 'fem' && FOTOS_F.includes(id)
+  ? `<img src="img/f/${id}.jpg" alt="" loading="lazy">`
+  : `<img src="img/${id}_0.jpg" alt="" loading="lazy"><img src="img/${id}_1.jpg" alt="" loading="lazy">`}</div>`;
+const botaoIcone = (acao, ic, rotulo, v = '') => `<button class="ic" data-a="${acao}" data-v="${v}" aria-label="${rotulo}">${icone(I[ic])}</button>`;
+const chip = (acao, v, texto, on) => `<button class="chip" data-a="${acao}" data-v="${v}" aria-pressed="${on}">${texto}</button>`;
+
+// séries, repetições e descanso ajustados ao objetivo
+function ficha(id) {
+  const e = { id, ...CATALOGO[id] };
+  if (e.reps.endsWith(' s')) return e;
+  const cada = e.reps.endsWith(' cada') ? ' cada' : '';
+  if (S.objetivo === 'forca') return { ...e, series: e.series + 1, reps: `5-8${cada}`, desc: e.desc + 30 };
+  if (S.objetivo === 'condicionamento') return { ...e, reps: `15-20${cada}`, desc: 45 };
+  return e;
+}
+const resumo = e => `${e.series} × ${e.reps.replace('-', '–')} · ${e.desc} s`;
+
+// próximo treino da sequência A, B, C
+function proximoDia() {
+  const ult = S.hist.findLast(h => h.plano === S.plano);
+  return ult ? ('ABC'.indexOf(ult.dia[0]) + 1) % 3 : 0;
+}
+const diaAtual = () => diaSel ?? proximoDia();
+const chaveTroca = () => `${S.plano}-${S.local}-${diaAtual()}`;
+const listaDoDia = () => (S.trocas[chaveTroca()] || DIAS[S.plano][S.local][diaAtual()].ex).filter(id => CATALOGO[id]);
+function guardarLista(ids) { S.trocas[chaveTroca()] = ids; salvar(); }
+
+// três exercícios equivalentes: mesmo músculo, mesmo lugar, fora do treino
+const PARENTES = { gluteos: 'posterior', posterior: 'gluteos', quadriceps: 'gluteos', costas: 'biceps', biceps: 'costas', peito: 'triceps', triceps: 'peito', ombro: 'peito', panturrilha: 'quadriceps', abdomen: 'gluteos' };
+function variacoes(id, lista) {
+  const local = S.atual && tela === 'trocar' && trocando?.treino ? S.atual.local : S.local;
+  const pega = m => Object.keys(CATALOGO).filter(x => CATALOGO[x].m === m && CATALOGO[x].local.includes(local) && !lista.includes(x));
+  const todos = pega(CATALOGO[id].m);
+  if (todos.length < 3) todos.push(...pega(PARENTES[CATALOGO[id].m]));
+  return todos.slice(0, 3);
+}
+
+// última vez que o exercício foi feito
+function anterior(id) {
+  for (let i = S.hist.length - 1; i >= 0; i--) if (S.hist[i].ex[id]) return S.hist[i].ex[id];
   return [];
 }
+// bateu o teto de repetições em todas as séries: sugere subir a carga
+function cargaSugerida(id) {
+  const ant = anterior(id);
+  if (!ant.length) return null;
+  const teto = Number(ficha(id).reps.match(/(\d+)(?!.*\d)/)[1]);
+  const kg = Math.max(...ant.map(s => num(s.kg)));
+  return kg && ant.every(s => num(s.reps) >= teto) ? kg + 2.5 : null;
+}
 
-function hoje() {
-  const semana = S.hist.filter(h => h.fim >= inicioSemana());
-  const series = semana.reduce((t, h) => t + Object.values(h.ex).flat().length, 0);
-  const emCurso = S.atual?.plano === S.plano ? S.atual.dia : null;
-  const d = dia(S.plano, sel ?? emCurso ?? proximo());
-  return `
-    <header class="topo">
-      <div><small>${new Date().toLocaleDateString('pt-BR', { weekday: 'long' })}</small><h1>Hoje</h1></div>
-      <div class="plano" role="group" aria-label="Plano">
-        ${[['masc', 'Masc'], ['fem', 'Fem']].map(([k, t]) => `<button data-a="plano" data-v="${k}" aria-pressed="${S.plano === k}">${t}</button>`).join('')}
-      </div>
-    </header>
-    <div class="dias">${base().map(x => `<button data-a="escolher" data-v="${x.id}" aria-pressed="${x.id === d.id[0]}">Treino ${x.id}</button>`).join('')}</div>
-    ${variacoes(d.id[0]).length > 1 ? `<div class="dias vars">${variacoes(d.id[0]).map((x, i) => `<button data-a="escolher" data-v="${x.id}" aria-pressed="${x.id === d.id}">Variação ${i + 1}</button>`).join('')}</div>` : ''}
-    <div class="heroi">
-      ${foto(d.ex[0], 'fundo')}
-      <span class="chip">${d.ex.length} exercícios</span>
-      <p class="numero">${minutos(d)}<small>MIN</small></p>
-      <h2>${d.nome}</h2>
-      ${tracos(semana.length, 3)}
+const nav = () => `<nav>${[['inicio', 'Início', 'casa'], ['biblioteca', 'Biblioteca', 'livro'], ['historico', 'Histórico', 'relogio'], ['progresso', 'Progresso', 'barras']]
+  .map(([k, t, ic]) => `<button data-a="ir" data-v="${k}" ${tela === k ? 'aria-current="page"' : ''}>${icone(I[ic])}<span>${t}</span></button>`).join('')}</nav>`;
+
+const linha = (id, sub, direita) => `<li>${foto(id, 'mini')}<span>${CATALOGO[id].nome}<small>${sub}</small></span>${direita}</li>`;
+
+const TELAS = {
+  entrada: () => `
+    <div class="capa">${foto('Barbell_Hip_Thrust', 'fundo')}</div>
+    <p class="marca">SET <b>GO</b></p>
+    <p>Seu treino do dia, na academia ou em casa. Sem cadastro.</p>
+    <form id="entrar">
+      <label for="nome">Como podemos te chamar?</label>
+      <input id="nome" name="nome" maxlength="30" placeholder="Seu nome" autocomplete="given-name" value="${esc(S.nome)}" required>
+      <strong>Você é</strong>
+      <div class="chips">${chip('plano', 'fem', 'Mulher', S.plano === 'fem')}${chip('plano', 'masc', 'Homem', S.plano === 'masc')}</div>
+      <strong>Seu objetivo</strong>
+      <div class="chips">${Object.entries(OBJETIVOS).map(([k, t]) => chip('objetivo', k, t, S.objetivo === k)).join('')}</div>
+      <button class="pri">Entrar</button>
+    </form>`,
+
+  inicio: () => {
+    const ids = listaDoDia();
+    const d = DIAS[S.plano][S.local][diaAtual()];
+    const emCurso = S.atual && S.atual.plano === S.plano && S.atual.local === S.local && S.atual.dia === 'ABC'[diaAtual()];
+    const semana = S.hist.filter(h => h.fim >= inicioSemana()).length;
+    return `
+    <header class="topo"><div><h1>Olá, ${esc(S.nome)}</h1><p>Onde você vai treinar hoje?</p></div>${botaoIcone('ir', 'ajustes', 'Ajustes', 'ajustes')}</header>
+    <div class="onde" role="group" aria-label="Local do treino">${[['a', 'peso'], ['c', 'casa']].map(([k, ic]) => `<button data-a="local" data-v="${k}" aria-pressed="${S.local === k}">${icone(I[ic], 20)}${LOCAIS[k]}</button>`).join('')}</div>
+    <div class="dias">${[0, 1, 2].map(i => chip('dia', i, `Treino ${'ABC'[i]}`, i === diaAtual())).join('')}</div>
+    <div class="titulo"><h2>${ids.length} exercícios de hoje</h2><strong>${d.nome}</strong></div>
+    <ul class="lista">${ids.map(id => linha(id, resumo(ficha(id)), botaoIcone('substituir', 'trocar', `Substituir ${CATALOGO[id].nome}`, id))).join('')}</ul>
+    <button class="pri" data-a="comecar">${emCurso ? 'Continuar treino' : 'Começar treino'}</button>
+    <p class="nota">${Math.min(semana, 3)} de 3 treinos nesta semana</p>
+    ${botaoInstalar()}
+    ${nav()}`;
+  },
+
+  trocar: () => {
+    const { id, treino } = trocando;
+    const lista = treino ? S.atual.ids : listaDoDia();
+    const ops = variacoes(id, lista);
+    if (!ops.includes(escolha)) escolha = ops[0];
+    return `
+    <div class="topo">${botaoIcone('fechar', 'x', 'Fechar')}<strong>Substituir</strong><span class="ic vazio"></span></div>
+    <h1>${CATALOGO[id].nome}</h1>
+    <div class="topo esq">${boneco(CATALOGO[id].m)}<p>${ops.length} variações equivalentes<br>para ${NOMES[CATALOGO[id].m].toLowerCase()}</p></div>
+    <div class="opcoes">${ops.map(o => `<button data-a="escolher" data-v="${o}" aria-pressed="${o === escolha}">${foto(o, 'media')}<span>${CATALOGO[o].nome}<small>${resumo(ficha(o))}</small></span><i>${o === escolha ? icone(I.ok, 16) : ''}</i></button>`).join('')}</div>
+    <button class="sec" data-a="ir" data-v="biblioteca">Ver toda a biblioteca</button>
+    <button class="pri base" data-a="trocar">Trocar exercício</button>`;
+  },
+
+  treino: () => {
+    const a = S.atual, id = a.ids[a.i], e = ficha(id), l = a.series[id];
+    const resta = Math.ceil((fimDescanso - Date.now()) / 1000);
+    const sug = cargaSugerida(id);
+    const ultimo = a.i === a.ids.length - 1;
+    return `
+    <div class="topo">${botaoIcone('ir', 'x', 'Sair do treino', 'inicio')}<strong>Exercício ${a.i + 1} de ${a.ids.length}</strong>${botaoIcone('substituirNoTreino', 'trocar', 'Substituir exercício', id)}</div>
+    <div class="barra">${a.ids.map((x, i) => `<button data-a="passo" data-v="${i}" aria-label="Exercício ${i + 1}: ${CATALOGO[x].nome}" class="${i === a.i ? 'agora' : ''} ${a.series[x].every(s => s.ok) ? 'ok' : ''}"><span></span></button>`).join('')}</div>
+    ${foto(id, 'grande')}
+    <div class="topo"><div><h1>${e.nome}</h1><p>${resumo(e)}</p></div>${boneco(e.m)}</div>
+    ${sug ? `<p class="dica">Você fez todas as repetições. Tente ${kgTxt(sug)} kg.</p>` : ''}
+    <div class="serie cab"><span></span><span>Peso (kg)</span><span>Repetições</span><span>Feito</span></div>
+    ${l.map((s, i) => `<div class="serie" data-i="${i}">
+      <strong>Série ${i + 1}</strong>
+      <input inputmode="decimal" name="kg" value="${esc(s.kg)}" aria-label="Peso da série ${i + 1}">
+      <input inputmode="numeric" name="reps" value="${esc(s.reps)}" placeholder="${e.reps.replace(' cada', '')}" aria-label="Repetições da série ${i + 1}">
+      <button data-a="feito" data-v="${i}" class="marca-serie" aria-pressed="${s.ok}" aria-label="Concluir série ${i + 1}">${s.ok ? icone(I.ok, 20) : ''}</button>
+    </div>`).join('')}
+    ${resta > 0 ? `<div class="descanso">${icone(I.relogio, 28)}<div><small>Descanso</small><b id="num">${relogioTxt(resta)}</b></div>${chip('mais', '', '+15 s', false)}${chip('pular', '', 'Pular', false)}</div>` : ''}
+    <div class="pe">
+      <button class="sec" data-a="passo" data-v="${a.i - 1}" ${a.i ? '' : 'disabled'}>Anterior</button>
+      ${ultimo ? '<button class="pri" data-a="fim">Concluir treino</button>' : `<button class="pri" data-a="passo" data-v="${a.i + 1}">Próximo</button>`}
     </div>
-    <button class="pri" data-a="abrir" data-v="${d.id}">${emCurso === d.id ? 'Continuar' : 'Começar'}</button>
+    <div class="rodape">${ultimo ? '' : '<button data-a="fim">Encerrar treino</button>'}<button data-a="descartar">Descartar</button></div>`;
+  },
+
+  biblioteca: () => `
+    <h1>Biblioteca</h1>
+    <div class="busca">${icone(I.lupa, 20)}<input id="busca" type="search" placeholder="Buscar exercício" aria-label="Buscar exercício" value="${esc(busca)}"></div>
+    <div class="chips rola">${chip('grupo', '', 'Tudo', !filtroGrupo)}${Object.entries(NOMES).map(([k, t]) => chip('grupo', k, t, filtroGrupo === k)).join('')}</div>
+    <p class="nota esq">Toque em + para incluir no Treino ${'ABC'[diaAtual()]} (${LOCAIS[S.local].toLowerCase()}).</p>
+    <ul class="lista" id="resultado">${resultado()}</ul>
+    ${nav()}`,
+
+  historico: () => {
+    const itens = S.hist.filter(h => !filtroLocal || (h.local || 'a') === filtroLocal).slice().reverse();
+    return `
+    <h1>Histórico</h1>
+    <div class="chips">${chip('filtroLocal', '', 'Todos', !filtroLocal)}${chip('filtroLocal', 'a', 'Academia', filtroLocal === 'a')}${chip('filtroLocal', 'c', 'Casa', filtroLocal === 'c')}</div>
+    ${itens.length ? `<ul class="lista">${itens.map(h => {
+      const v = volume(h);
+      return `<li class="reg"><b>${data(h.fim)}</b><span>${esc(h.nome || `Treino ${h.dia}`)}<small>${LOCAIS[h.local || 'a']} · ${Object.keys(h.ex).length} exercícios · ${Object.values(h.ex).flat().length} séries</small></span><em>${v ? `${kgTxt(v)} kg` : ''}</em></li>`;
+    }).join('')}</ul>` : '<p>Seu primeiro treino aparece aqui.</p>'}
+    ${nav()}`;
+  },
+
+  progresso: () => {
+    const agora = inicioSemana();
+    const semanas = [3, 2, 1, 0].map(n => inicioSemana(agora - n * 7 * 864e5 + 432e5));
+    const porSemana = semanas.map(s => S.hist.filter(h => inicioSemana(h.fim) === s).reduce((t, h) => t + volume(h), 0));
+    const max = Math.max(...porSemana, 1);
+    // semanas seguidas com pelo menos um treino
+    let seguidas = 0, s = agora;
+    const com = new Set(S.hist.map(h => inicioSemana(h.fim)));
+    if (!com.has(s)) s = inicioSemana(s - 432e5);
+    while (com.has(s)) { seguidas++; s = inicioSemana(s - 432e5); }
+    const ids = [...new Set(S.hist.flatMap(h => Object.keys(h.ex)))].filter(id => CATALOGO[id]);
+    const evolucao = ids.map(id => {
+      const cargas = S.hist.filter(h => h.ex[id]).map(h => Math.max(...h.ex[id].map(x => num(x.kg)))).filter(Boolean);
+      return cargas.length ? { id, de: cargas[0], para: cargas.at(-1) } : null;
+    }).filter(Boolean);
+    const sug = ids.find(id => cargaSugerida(id));
+    return `
+    <h1>Progresso</h1>
     <div class="numeros">
-      <div><b>${Math.min(semana.length, 3)}/3</b><small>na semana</small></div>
-      <div><b>${series}</b><small>séries na semana</small></div>
+      <div><b>${Math.min(S.hist.filter(h => h.fim >= agora).length, 3)}/3</b><small>nesta semana</small></div>
       <div><b>${S.hist.length}</b><small>treinos no total</small></div>
+      <div><b>${seguidas}</b><small>semanas seguidas</small></div>
     </div>
-    <ul class="lista">${d.ex.map(e => `<li>${foto(e, 'mini')}<span>${e.nome}<small>${e.series} × ${repsTxt(e)}</small></span>${boneco(e.m)}</li>`).join('')}</ul>`;
+    <div class="bloco"><h2>Volume de treino</h2><small>carga × repetições por semana</small>
+      <div class="grafico">${porSemana.map((v, i) => `<div><small>${v ? kgTxt(v) : ''}</small><span style="height:${Math.max(4, v / max * 100)}px" class="${i === 3 ? 'ok' : ''}"></span><small>${i === 3 ? 'atual' : data(semanas[i])}</small></div>`).join('')}</div></div>
+    <div class="bloco"><h2>Evolução de carga</h2>${evolucao.length ? evolucao.map(x => `<p class="carga"><span>${CATALOGO[x.id].nome}</span><span>${kgTxt(x.de)} kg <b>→ ${kgTxt(x.para)} kg</b></span></p>`).join('') : '<p>Anote o peso nas séries para acompanhar.</p>'}</div>
+    ${sug ? `<div class="bloco destaque"><h2>Sugestão para você</h2><p>No ${CATALOGO[sug].nome}, tente ${kgTxt(cargaSugerida(sug))} kg no próximo treino.</p></div>` : ''}
+    ${nav()}`;
+  },
+
+  ajustes: () => `
+    <div class="topo">${botaoIcone('ir', 'voltar', 'Voltar', 'inicio')}<strong>Ajustes</strong><span class="ic vazio"></span></div>
+    <form id="entrar">
+      <label for="nome">Seu nome</label><input id="nome" name="nome" maxlength="30" value="${esc(S.nome)}" required>
+      <strong>Plano</strong><div class="chips">${chip('plano', 'fem', 'Feminino', S.plano === 'fem')}${chip('plano', 'masc', 'Masculino', S.plano === 'masc')}</div>
+      <strong>Objetivo</strong><div class="chips">${Object.entries(OBJETIVOS).map(([k, t]) => chip('objetivo', k, t, S.objetivo === k)).join('')}</div>
+      <button class="pri">Salvar</button>
+    </form>
+    <div class="bloco"><h2>Como organizar</h2><p>3 vezes por semana, em dias alternados: A, B e C.</p></div>
+    <div class="bloco"><h2>Progressão de carga</h2><p>Comece com um peso que permita o mínimo de repetições. Quando fizer o máximo com boa técnica, aumente de 2,5 a 5 kg.</p></div>
+    <div class="bloco"><h2>Dicas</h2><p>Técnica antes de carga. Coma bem, durma e beba água. Com dor ou problema de saúde, procure orientação profissional.</p></div>
+    <div class="pe"><button class="sec" data-a="exportar">Salvar backup</button><button class="sec" data-a="importar">Restaurar</button></div>
+    <button class="sec" data-a="restaurarTreinos">Voltar aos exercícios sugeridos</button>
+    ${botaoInstalar()}
+    <input type="file" id="arq" accept="application/json" hidden>`,
+};
+
+const volume = h => Math.round(Object.values(h.ex).flat().reduce((t, s) => t + num(s.kg) * num(s.reps), 0));
+function resultado() {
+  const sem = t => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const lista = listaDoDia();
+  const ids = Object.keys(CATALOGO).filter(id => CATALOGO[id].local.includes(S.local) && (!filtroGrupo || CATALOGO[id].m === filtroGrupo) && sem(CATALOGO[id].nome).includes(sem(busca)));
+  return ids.map(id => linha(id, `${NOMES[CATALOGO[id].m]} · ${resumo(ficha(id))}`,
+    lista.includes(id) ? `<button class="ic on" data-a="remover" data-v="${id}" aria-label="Remover ${CATALOGO[id].nome} do treino">${icone(I.ok)}</button>`
+      : `<button class="ic mais" data-a="incluir" data-v="${id}" aria-label="Incluir ${CATALOGO[id].nome}">+</button>`)).join('') || '<li class="nada">Nada encontrado.</li>';
 }
 
-const historico = () => `
-  <h1>Histórico</h1>
-  ${S.hist.length ? `<ul class="lista">${S.hist.slice(-30).reverse().map(h => `<li><b>${h.dia}</b><span>${dia(h.plano, h.dia).nome}<small>${data(h.fim)} · ${Object.values(h.ex).flat().length} séries</small></span></li>`).join('')}</ul>` : '<p>Seu primeiro treino aparece aqui.</p>'}
-  <div class="acoes"><button data-a="exportar">Salvar backup</button><button data-a="importar">Restaurar</button></div>
-  <input type="file" id="arq" accept="application/json" hidden>`;
-
-function home() {
-  parar();
-  document.body.classList.remove('treinando');
-  app.innerHTML = `${{ hoje, historico, guia }[aba]()}
-    <nav>${[['hoje', 'Hoje'], ['historico', 'Histórico'], ['guia', 'Guia']].map(([k, t]) => `<button data-a="aba" data-v="${k}" ${aba === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>`;
+function render() {
+  if (!S.nome) tela = 'entrada';
+  if (tela === 'treino' && !S.atual) tela = 'inicio';
+  app.className = tela;
+  app.innerHTML = TELAS[tela]();
+  enquadrar();
 }
+const ir = t => { tela = t; render(); scrollTo(0, 0); };
 
-// tela cheia: um exercício por vez
-function treino() {
-  const a = S.atual;
-  const d = dia(a.plano, a.dia);
-  const e = d.ex[a.i];
-  const l = a.series[e.id];
-  const n = l.findIndex(s => !s.ok);
-  const resta = Math.ceil((fimDescanso - Date.now()) / 1000);
-  const descanso = resta > 0;
-  const tudo = d.ex.every(x => a.series[x.id].every(s => s.ok));
-  document.body.classList.add('treinando');
-  app.innerHTML = `
-    <div class="tracos barra">${d.ex.map((x, i) => `<button data-a="ir" data-v="${i}" aria-label="Exercício ${i + 1}: ${x.nome}" class="${a.series[x.id].every(s => s.ok) ? 'ok' : i === a.i ? 'agora' : ''}"><span></span></button>`).join('')}</div>
-    <div class="topo"><button data-a="voltar" aria-label="Sair do treino">✕</button><small>Treino ${d.id} · ${a.i + 1} de ${d.ex.length}</small>${boneco(e.m)}</div>
-    <div class="palco">${foto(e, 'grande')}<p class="numero" id="num">${descanso ? relogioTxt(resta) : n < 0 ? '✓' : n + 1}</p></div>
-    <p class="rotulo">${descanso ? 'descanso' : n < 0 ? 'exercício concluído' : `série de ${e.series}`}</p>
-    <h2>${e.nome}</h2>
-    <p>${e.series} × ${repsTxt(e)} · ${NOMES[e.m]} · descanso ${e.desc}s</p>
-    <div class="series">${l.map((s, i) => `<button data-a="desfazer" data-v="${i}" ${s.ok ? '' : 'disabled'} class="${s.ok ? 'ok' : ''}" aria-label="Série ${i + 1}${s.ok ? ', desfazer' : ''}">${s.ok ? `${esc(s.kg) || '–'} kg × ${esc(s.reps) || '–'}` : i + 1}</button>`).join('')}</div>
-    ${n >= 0 && !descanso ? `<div class="campos">
-      <label>Peso usado (kg)<input inputmode="decimal" name="kg" value="${esc(l[n].kg)}"></label>
-      <label>Repetições feitas<input inputmode="numeric" name="reps" value="${esc(l[n].reps)}" placeholder="${e.reps}"></label>
-    </div><small>Anotar é opcional. Na próxima vez o peso já vem preenchido.</small>` : ''}
-    <div class="acoes">
-      ${descanso ? '<button class="claro" data-a="pular">Pular descanso</button><button data-a="mais">+15 s</button>'
-      : tudo ? '<button class="pri" data-a="fim">Concluir treino</button>'
-      : n < 0 ? '<button class="claro" data-a="proximo">Próximo exercício</button>'
-      : '<button class="claro" data-a="feito">Concluir série</button><button data-a="proximo">Pular</button>'}
-    </div>
-    ${tudo ? '' : '<div class="rodape"><button data-a="fim">Encerrar treino</button><button data-a="descartar">Descartar</button></div>'}`;
-}
-
-function abrir(id) {
-  const a = S.atual;
-  if (!a || a.plano !== S.plano || a.dia !== id || dia(S.plano, id).ex.some(e => !a.series[e.id])) {
-    const comecou = a && Object.values(a.series).flat().some(s => s.ok);
-    if (comecou && !confirm('Há um treino em andamento. Descartar e começar outro?')) return;
-    S.atual = { plano: S.plano, dia: id, i: 0, series: Object.fromEntries(dia(S.plano, id).ex.map(e => {
-      const ant = anterior(e.id);
-      return [e.id, Array.from({ length: e.series }, (_, i) => ({ kg: ant[i]?.kg ?? ant.at(-1)?.kg ?? '', reps: ant[i]?.reps ?? '', ok: false }))];
-    })) };
-    salvar();
-  }
-  S.atual.i ??= 0;
-  treino(); scrollTo(0, 0);
-}
+const novasSeries = id => {
+  const ant = anterior(id), sug = cargaSugerida(id);
+  return Array.from({ length: ficha(id).series }, (_, i) => ({ kg: sug ?? ant[i]?.kg ?? ant.at(-1)?.kg ?? '', reps: '', ok: false }));
+};
 
 const relogioTxt = r => `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
 function parar() { clearInterval(relogio); fimDescanso = 0; }
@@ -165,46 +272,95 @@ function contar() {
   clearInterval(relogio);
   relogio = setInterval(() => {
     const r = Math.ceil((fimDescanso - Date.now()) / 1000);
-    if (r <= 0) { parar(); navigator.vibrate?.([300, 100, 300]); treino(); return; }
-    document.getElementById('num').textContent = relogioTxt(r);
+    if (r <= 0) { parar(); navigator.vibrate?.([300, 100, 300]); if (tela === 'treino') render(); return; }
+    const n = document.getElementById('num');
+    if (n) n.textContent = relogioTxt(r);
   }, 250);
 }
-const exAtual = () => dia(S.atual.plano, S.atual.dia).ex[S.atual.i];
-function irPara(i) {
-  const total = dia(S.atual.plano, S.atual.dia).ex.length;
-  S.atual.i = (i + total) % total;
-  salvar(); parar(); treino(); scrollTo(0, 0);
+
+function manterNome() {
+  const digitado = document.getElementById('nome')?.value;
+  salvar(); render();
+  if (digitado !== undefined) document.getElementById('nome').value = digitado;
 }
 
+// convite de instalação do navegador (Android e computador)
+let convite = null;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; if (tela === 'inicio') render(); });
+addEventListener('appinstalled', () => { convite = null; render(); });
+const botaoInstalar = () => instalado() ? '' : '<button class="sec" data-a="instalar">Instalar no celular</button>';
+
 const acoes = {
-  aba: v => { aba = v; home(); scrollTo(0, 0); },
-  plano: v => { S.plano = v; sel = null; salvar(); home(); },
-  escolher: v => { sel = v; home(); },
-  abrir,
-  voltar: () => { home(); scrollTo(0, 0); },
-  ir: v => irPara(Number(v)),
-  proximo: () => irPara(S.atual.i + 1),
-  pular: () => { parar(); treino(); },
-  mais: () => { fimDescanso += 15000; document.getElementById('num').textContent = relogioTxt(Math.ceil((fimDescanso - Date.now()) / 1000)); },
-  feito: () => {
-    const e = exAtual();
-    const l = S.atual.series[e.id];
-    const n = l.findIndex(s => !s.ok);
-    l[n].ok = true;
-    // repete carga e repetições na série seguinte
-    if (l[n + 1]) { l[n + 1].kg ||= l[n].kg; l[n + 1].reps ||= l[n].reps; }
-    salvar();
-    fimDescanso = Date.now() + e.desc * 1000;
-    treino(); contar();
+  ir: v => ir(v),
+  local: v => { S.local = v; salvar(); render(); },
+  dia: v => { diaSel = Number(v); render(); },
+  plano: v => { S.plano = v; diaSel = null; manterNome(); },
+  objetivo: v => { S.objetivo = v; manterNome(); },
+  instalar: async () => {
+    if (convite) { convite.prompt(); await convite.userChoice; convite = null; render(); return; }
+    alert(/iphone|ipad|ipod/i.test(navigator.userAgent)
+      ? 'No Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início".'
+      : 'No menu do navegador, escolha "Instalar app" ou "Adicionar à tela inicial".');
   },
-  desfazer: v => { S.atual.series[exAtual().id][v].ok = false; salvar(); parar(); treino(); },
+  substituir: v => { trocando = { id: v, treino: false }; escolha = null; ir('trocar'); },
+  substituirNoTreino: v => { trocando = { id: v, treino: true }; escolha = null; ir('trocar'); },
+  escolher: v => { escolha = v; render(); },
+  fechar: () => ir(trocando.treino ? 'treino' : 'inicio'),
+  trocar: () => {
+    const { id, treino } = trocando;
+    if (!escolha) return;
+    if (treino) {
+      const a = S.atual;
+      if (a.series[id].some(s => s.ok) && !confirm('As séries já marcadas neste exercício serão apagadas. Trocar?')) return;
+      a.ids = a.ids.map(x => x === id ? escolha : x);
+      delete a.series[id];
+      a.series[escolha] = novasSeries(escolha);
+      salvar(); parar(); ir('treino');
+    } else {
+      guardarLista(listaDoDia().map(x => x === id ? escolha : x));
+      ir('inicio');
+    }
+  },
+  grupo: v => { filtroGrupo = v; render(); },
+  incluir: v => { guardarLista([...listaDoDia(), v]); document.getElementById('resultado').innerHTML = resultado(); },
+  remover: v => {
+    if (listaDoDia().length === 1) return alert('O treino precisa de pelo menos um exercício.');
+    guardarLista(listaDoDia().filter(x => x !== v)); document.getElementById('resultado').innerHTML = resultado();
+  },
+  comecar: () => {
+    const ids = listaDoDia(), letra = 'ABC'[diaAtual()], a = S.atual;
+    if (!a || a.plano !== S.plano || a.local !== S.local || a.dia !== letra) {
+      if (a && Object.values(a.series).flat().some(s => s.ok) && !confirm('Há um treino em andamento. Descartar e começar outro?')) return;
+      S.atual = { plano: S.plano, local: S.local, dia: letra, nome: DIAS[S.plano][S.local][diaAtual()].nome, ids: [...ids], series: Object.fromEntries(ids.map(id => [id, novasSeries(id)])), i: 0 };
+      salvar(); parar();
+    }
+    ir('treino');
+  },
+  passo: v => { S.atual.i = Number(v); salvar(); parar(); render(); scrollTo(0, 0); },
+  feito: v => {
+    const id = S.atual.ids[S.atual.i], l = S.atual.series[id], s = l[v];
+    s.ok = !s.ok;
+    if (s.ok) {
+      // repete o peso na série seguinte
+      if (l[+v + 1]) l[+v + 1].kg ||= s.kg;
+      fimDescanso = Date.now() + ficha(id).desc * 1000;
+    } else parar();
+    salvar(); render();
+    if (s.ok) contar();
+  },
+  pular: () => { parar(); render(); },
+  mais: () => { fimDescanso += 15000; render(); },
   fim: () => {
-    const feitas = Object.entries(S.atual.series).map(([id, l]) => [id, l.filter(s => s.ok).map(({ kg, reps }) => ({ kg, reps }))]).filter(([, l]) => l.length);
+    const a = S.atual;
+    const feitas = a.ids.map(id => [id, a.series[id].filter(s => s.ok).map(({ kg, reps }) => ({ kg, reps }))]).filter(([, l]) => l.length);
     if (!feitas.length) return alert('Marque pelo menos uma série antes de concluir.');
-    S.hist.push({ plano: S.atual.plano, dia: S.atual.dia, fim: Date.now(), ex: Object.fromEntries(feitas) });
-    S.atual = null; sel = null; salvar(); home(); scrollTo(0, 0);
+    S.hist.push({ plano: a.plano, local: a.local, dia: a.dia, nome: a.nome, fim: Date.now(), ex: Object.fromEntries(feitas) });
+    S.atual = null; diaSel = null; salvar(); parar(); ir('progresso');
   },
-  descartar: () => { if (confirm('Descartar este treino?')) { S.atual = null; salvar(); home(); } },
+  descartar: () => { if (confirm('Descartar este treino?')) { S.atual = null; salvar(); parar(); ir('inicio'); } },
+  filtroLocal: v => { filtroLocal = v; render(); },
+  restaurarTreinos: () => { if (confirm('Desfazer as trocas e voltar aos exercícios sugeridos?')) { S.trocas = {}; salvar(); ir('inicio'); } },
   exportar: () => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
@@ -216,24 +372,31 @@ const acoes = {
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
-  if (b) acoes[b.dataset.a](b.dataset.v, b);
+  if (b && !b.disabled) acoes[b.dataset.a](b.dataset.v, b);
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  const nome = e.target.elements.nome.value.trim();
+  if (!nome) return;
+  S.nome = nome; salvar(); ir('inicio');
 });
 app.addEventListener('input', e => {
-  if (!e.target.closest('.campos')) return;
-  const l = S.atual.series[exAtual().id];
-  l.find(s => !s.ok)[e.target.name] = e.target.value;
+  if (e.target.id === 'busca') { busca = e.target.value; document.getElementById('resultado').innerHTML = resultado(); return; }
+  const l = e.target.closest('.serie[data-i]');
+  if (!l) return;
+  S.atual.series[S.atual.ids[S.atual.i]][l.dataset.i][e.target.name] = e.target.value;
   salvar();
 });
 app.addEventListener('change', async e => {
   if (e.target.id !== 'arq' || !e.target.files[0]) return;
   try {
     const n = JSON.parse(await e.target.files[0].text());
-    const valido = Array.isArray(n.hist) && PLANOS[n.plano] && n.hist.every(h => dia(h.plano, h.dia) && h.ex);
+    const valido = Array.isArray(n.hist) && DIAS[n.plano] && n.hist.every(h => h.ex && Number.isFinite(h.fim) && /^[ABC]/.test(h.dia));
     if (!valido) throw 0;
     if (!confirm('Substituir os dados deste aparelho pelo backup?')) return;
-    S = { ...vazio, ...n, atual: null }; salvar(); home();
-  } catch { alert('Este arquivo não é um backup do Set-Go.'); }
+    S = { ...vazio, ...n, atual: null, trocas: n.trocas || {} }; salvar(); ir('inicio');
+  } catch { alert('Este arquivo não é um backup do SET GO.'); }
 });
 
-home();
+render();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
