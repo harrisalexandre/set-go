@@ -133,3 +133,15 @@ nav [aria-current]{color:var(--ac)}
 .info li{padding:12px}
 .ouro li{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}.ouro li:last-child{border:0}.ouro svg{color:var(--ac);flex:none}
 .pri svg,.sec svg{vertical-align:-3px}
+
+/* respiro para a barra de status, a câmera e os botões de baixo do celular */
+:root{--topo:max(env(safe-area-inset-top),14px);--baixo:max(env(safe-area-inset-bottom),12px)}
+body{padding-top:var(--topo)}
+main,main.entrada,main.treino,main.trocar,main.exercicio{padding-top:20px}
+main{padding-bottom:calc(92px + var(--baixo))}
+main.entrada,main.treino,main.trocar,main.exercicio{padding-bottom:calc(24px + var(--baixo))}
+nav{padding-bottom:var(--baixo)}
+.descanso{bottom:var(--baixo)}
+/* entrada centralizada na altura da tela */
+main.entrada{min-height:calc(100dvh - var(--topo));justify-content:center}
+main.entrada h1{padding-top:0}
