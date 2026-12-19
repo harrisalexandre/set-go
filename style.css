@@ -166,7 +166,7 @@ main{overflow-x:clip}
 
 /* fotos reais com início e fim lado a lado: mostra inteira */
 .foto.real{background:var(--card)}.foto.real img{object-fit:contain}
-.mini.real{width:74px}.grande.real{height:min(40vh,300px)}
+.grande.real{height:auto;aspect-ratio:3/2;max-height:46vh}.foto.real img+img{background:var(--card)}
 .credito{font-size:10px;text-align:right;margin-top:-6px}
 /* esquema dos pés */
 .pes-grande{width:100%;height:auto;margin:10px 0 4px}
@@ -198,3 +198,4 @@ main{overflow-x:clip}
 @keyframes enche{from{transform:scaleX(0)}}
 @keyframes cresce{from{transform:scaleY(0)}}
 @keyframes estala{0%{transform:scale(.6)}100%{transform:scale(1)}}
+.foto.mini.real img{object-fit:cover;object-position:50% 40%}

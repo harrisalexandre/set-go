@@ -61,7 +61,9 @@ const foto = (id, cls) => {
   if (cls === 'fundo' && !FOTOS_F.includes(id)) return `<div class="foto ${cls}"><img src="img/f/Goblet_Squat.jpg" alt=""></div>`;
   if (MINHAS[id]) return `<div class="foto real ${cls}" ${rotulo}><img src="${MINHAS[id]}" alt=""></div>`;
   // foto real (início e fim na mesma imagem) vale mais que a gerada
-  if (FOTOS_REAIS.includes(id)) return `<div class="foto real ${cls}" ${rotulo}><img src="img/r/${id}.jpg" alt="" loading="lazy"></div>`;
+  // início e fim se alternando
+  const pasta = FOTOS_REAIS.includes(id) ? 'r' : FOTOS_G.includes(id) ? 'g' : null;
+  if (pasta) return `<div class="foto real ${cls}" ${rotulo}><img src="img/${pasta}/${id}_0.jpg" alt="" loading="lazy"><img src="img/${pasta}/${id}_1.jpg" alt="" loading="lazy"></div>`;
   if (FOTOS_F.includes(id)) return `<div class="foto ${cls}" ${rotulo}><img src="img/f/${id}.jpg" alt="" loading="lazy"></div>`;
   return `<div class="foto sem ${cls}">${boneco(CATALOGO[id].m)}</div>`;
 };
