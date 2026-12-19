@@ -174,6 +174,7 @@ function ciclo() {
 }
 const organizacao = () => `<div class="semana">${DIAS_SEMANA[S.freq].map((d, i) => `<p><b>${d}</b><span>Treino ${'ABC'[i % 3]} · ${nomeDia(i % 3)}</span></p>`).join('')}</div>`;
 const topoVoltar = titulo => `<div class="topo">${botaoIcone('voltar', 'voltar', 'Voltar', 'inicio')}<strong>${titulo}</strong><span class="ic vazio"></span></div>`;
+const botaoBiblioteca = () => `<button class="sec" data-a="biblioteca">${icone(I.livro, 18)} Biblioteca de exercícios</button>`;
 const barraCiclo = c => `<div class="bloco"><div class="titulo"><h2>Seu progresso</h2><h2>${c.pct}%</h2></div><small>Semana ${c.semana} de 4</small><div class="trilho"><span style="width:${c.pct}%"></span></div></div>`;
 const capaTopo = (id, titulo, sub) => `<div class="heroi">${foto(id, 'fundo')}${botaoIcone('sairDia', 'voltar', 'Voltar')}<div class="texto"><h1>${titulo}</h1><p>${sub}</p></div></div>`;
 
@@ -215,13 +216,14 @@ const TELAS = {
       <button data-a="ir" data-v="plano">${icone(I.peso)}<small>Frequência<br>${S.freq}×/semana</small></button>
       <button data-a="ir" data-v="plano">${icone(I.alvo)}<small>Objetivo<br>${OBJETIVOS[S.objetivo]}</small></button>
     </div>
+    ${botaoBiblioteca()}
     ${barraCiclo(c)}
     ${botaoInstalar()}
     ${nav()}`;
   },
 
   treinos: () => {
-    const abas = `<div class="chips rola">${[['geral', 'Visão geral'], [0, 'Treino A'], [1, 'Treino B'], [2, 'Treino C'], ['bib', 'Biblioteca']].map(([k, t]) => chip('abaPlano', k, t, String(abaPlano) === String(k))).join('')}</div>`;
+    const abas = `<div class="chips rola">${[['geral', 'Visão geral'], ['bib', 'Biblioteca'], [0, 'Treino A'], [1, 'Treino B'], [2, 'Treino C']].map(([k, t]) => chip('abaPlano', k, t, String(abaPlano) === String(k))).join('')}</div>`;
     if (abaPlano === 'bib') return `
       <h1>Biblioteca</h1>${abas}${seletorLocal()}
       <div class="busca">${icone(I.lupa, 20)}<input id="busca" type="search" placeholder="Buscar exercício" aria-label="Buscar exercício" value="${esc(busca)}"></div>
@@ -230,6 +232,7 @@ const TELAS = {
       <ul class="lista" id="resultado">${resultado()}</ul>${nav()}`;
     if (abaPlano === 'geral') return `
       <h1>Plano de treino</h1>${abas}${seletorLocal()}
+      ${botaoBiblioteca()}
       <h2>Divisão do treino</h2>
       <ul class="lista">${[0, 1, 2].map(i => `<li><button data-a="abaPlano" data-v="${i}"><i class="bola">${icone(I.peso)}</i><span>Treino ${'ABC'[i]}<small>${nomeDia(i)}</small></span>${icone(I.seta, 18)}</button></li>`).join('')}</ul>
       <h2 class="com-ic">${icone(I.agenda, 20)}Organização semanal</h2>
