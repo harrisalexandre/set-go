@@ -157,3 +157,9 @@ form input:focus,.serie input:focus{border-color:var(--ac)}
 .numeros.toque button{background:var(--card);border-radius:16px;padding:14px 8px;border:1px solid var(--line);min-width:0}
 .festa{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:36px 0 16px}
 .festa .bola{width:88px;height:88px}
+
+/* sem elástico nem arrasto lateral: a tela só rola na vertical */
+html,body{overflow-x:hidden;overscroll-behavior:none;width:100%}
+body{touch-action:pan-y}
+main{overflow-x:clip}
+.chips.rola{touch-action:pan-x pan-y;overscroll-behavior-x:contain}
