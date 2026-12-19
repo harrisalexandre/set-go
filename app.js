@@ -7,7 +7,7 @@ if (S.atual && !S.atual.ids) S.atual = null; // formato de versões anteriores
 const salvar = () => localStorage.setItem(KEY, JSON.stringify(S));
 // tela atual e o que é só da sessão
 let tela = 'inicio', abaPlano = 'geral', abaProg = 'evolucao', abaEx = 'execucao', visto = null, voltaEx = 'inicio', pausa = 0, diaSel = null, trocando = null, escolha = null, filtroGrupo = '', busca = '', filtroLocal = '';
-let fimDescanso = 0, relogio, registro = null, nivel = 0, doInicio = false;
+let fimDescanso = 0, relogio, registro = null, nivel = 0, doInicio = false, desenhada = '';
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const data = t => new Date(t).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
@@ -422,6 +422,17 @@ function resultado() {
       : `<button class="ic mais" data-a="incluir" data-v="${id}" aria-label="Incluir ${CATALOGO[id].nome}">+</button>`)).join('') || '<li class="nada">Nada encontrado.</li>';
 }
 
+const barra = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'rolagem' }));
+function indicar() {
+  const total = document.documentElement.scrollHeight, vista = innerHeight;
+  barra.hidden = total <= vista + 4;
+  if (barra.hidden) return;
+  const folga = app.querySelector('nav')?.offsetHeight || 8, trilho = vista - folga - 8, tam = Math.max(32, trilho * vista / total);
+  barra.style.height = `${tam}px`;
+  barra.style.translate = `0 ${4 + (trilho - tam) * Math.min(1, scrollY / (total - vista))}px`;
+}
+addEventListener('scroll', indicar, { passive: true });
+addEventListener('resize', indicar);
 function render() {
   if (!S.nome) tela = 'entrada';
   if (tela === 'treino' && !S.atual) tela = 'inicio';
@@ -430,7 +441,9 @@ function render() {
   if (tela === 'trocar' && (!trocando || (trocando.treino && !S.atual?.ids.includes(trocando.id)))) tela = 'inicio';
   if (tela === 'registro' && !S.hist.some(h => h.fim === registro)) tela = 'progresso';
   if (tela === 'concluido' && !S.hist.length) tela = 'inicio';
-  app.className = tela;
+  // só anima quando a tela muda, não a cada toque
+  app.className = tela !== desenhada ? `${tela} nova` : tela;
+  desenhada = tela;
   app.innerHTML = TELAS[tela]();
   enquadrar();
   app.querySelectorAll('.chips.rola').forEach(f => {
@@ -438,6 +451,7 @@ function render() {
     if (c) f.scrollLeft = c.offsetLeft - f.offsetLeft - (f.clientWidth - c.offsetWidth) / 2;
   });
   history.replaceState(ponto(), ''); // o voltar do celular restaura a aba certa
+  indicar();
 }
 const ponto = () => ({ n: nivel, tela, abaPlano, abaProg, visto, voltaEx, diaSel, trocando, registro });
 function ir(t) {

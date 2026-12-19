@@ -159,8 +159,8 @@ form input:focus,.serie input:focus{border-color:var(--ac)}
 .festa .bola{width:88px;height:88px}
 
 /* sem elástico nem arrasto lateral: a tela só rola na vertical */
-html,body{overflow-x:hidden;overscroll-behavior:none;width:100%}
-body{touch-action:pan-y}
+html{overflow-x:hidden;overscroll-behavior:none}
+body{overflow-x:clip}
 main{overflow-x:clip}
 .chips.rola{touch-action:pan-x pan-y;overscroll-behavior-x:contain}
 
@@ -177,3 +177,24 @@ main{overflow-x:clip}
 .pes-grade{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}.pes-grade.tres{grid-template-columns:repeat(3,1fr);gap:8px}
 .pes-grade svg{width:100%;height:auto}.pes-grade figcaption{text-align:center;margin-top:4px}.pes-grade b{font-size:13px}
 .erros h2{color:#ff6b5c}.erros .chapa{stroke:#ff6b5c}.alerta{stroke:#ff6b5c;stroke-width:3;stroke-dasharray:6 4}
+
+/* indicador de rolagem: o celular esconde a barra nativa */
+#rolagem{position:fixed;right:3px;top:0;width:4px;border-radius:4px;background:var(--ac);opacity:.55;pointer-events:none;z-index:5}
+/* animações */
+@media (prefers-reduced-motion:no-preference){
+  main.nova>*:not(nav){animation:sobe .35s cubic-bezier(.2,.7,.3,1) both}
+  main.nova>:nth-child(2){animation-delay:.04s}main.nova>:nth-child(3){animation-delay:.08s}main.nova>:nth-child(4){animation-delay:.12s}main.nova>:nth-child(n+5){animation-delay:.16s}
+  main.nova .lista li{animation:sobe .35s both}main.nova .lista li:nth-child(2){animation-delay:.05s}main.nova .lista li:nth-child(3){animation-delay:.1s}main.nova .lista li:nth-child(n+4){animation-delay:.15s}
+  button{transition:transform .12s,background-color .2s,border-color .2s,color .2s}button:active:not(:disabled){transform:scale(.95)}
+  .play{animation:pulsa 1.6s ease-out infinite}
+  .trilho span{animation:enche .8s cubic-bezier(.2,.7,.3,1) both;transform-origin:left}
+  .grafico span{animation:cresce .7s cubic-bezier(.2,.7,.3,1) both;transform-origin:bottom}
+  .marca-serie[aria-pressed=true],.festa .bola{animation:estala .4s cubic-bezier(.3,1.6,.5,1)}
+  .descanso{animation:sobe .3s both}
+  nav [aria-current] svg{animation:estala .35s}
+}
+@keyframes sobe{from{opacity:0;translate:0 14px}}
+@keyframes pulsa{0%{box-shadow:0 0 0 0 #c8f230aa}70%{box-shadow:0 0 0 14px #c8f23000}100%{box-shadow:0 0 0 0 #c8f23000}}
+@keyframes enche{from{transform:scaleX(0)}}
+@keyframes cresce{from{transform:scaleY(0)}}
+@keyframes estala{0%{transform:scale(.6)}100%{transform:scale(1)}}

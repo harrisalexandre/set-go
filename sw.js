@@ -1,4 +1,4 @@
-const C='setgo-v18';
+const C='setgo-v19';
 const F=["./", "index.html", "style.css", "musculos.js", "plan.js", "dicas.js", "app.js", "pes.js", "fotos.js", "manifest.json", "font.woff2", "icon-192.png", "marca.png", "icon-512.png"];
 const FOTOS=["img/r/Crunches.jpg", "img/r/Hack_Squat.jpg", "img/r/Leg_Extensions.jpg", "img/r/Lying_Leg_Curls.jpg", "img/r/One-Arm_Dumbbell_Row.jpg", "img/r/Seated_Calf_Raise.jpg", "img/r/Side_Lateral_Raise.jpg", "img/r/Triceps_Pushdown.jpg", "img/r/Wide-Grip_Lat_Pulldown.jpg", "img/f/Band_Pull_Apart.jpg", "img/f/Bench_Dips.jpg", "img/f/Bent_Over_Two-Dumbbell_Row.jpg", "img/f/Bodyweight_Squat.jpg", "img/f/Bodyweight_Walking_Lunge.jpg", "img/f/Butt_Lift_Bridge.jpg", "img/f/Glute_Kickback.jpg", "img/f/Goblet_Squat.jpg", "img/f/Incline_Push-Up.jpg", "img/f/Plank.jpg", "img/f/Shoulder_Press_-_With_Bands.jpg", "img/f/Single_Leg_Glute_Bridge.jpg", "img/f/Step-up_with_Knee_Raise.jpg", "img/f/Stiff-Legged_Dumbbell_Deadlift.jpg"];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F).then(()=>Promise.allSettled(FOTOS.map(u=>c.add(u))))).then(()=>self.skipWaiting())));
