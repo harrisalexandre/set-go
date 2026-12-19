@@ -16,6 +16,7 @@
 - Plano feminino ou masculino, na academia ou em casa.
 - 3 variações equivalentes para cada exercício, e troca livre pela biblioteca.
 - Séries, repetições, descanso com cronômetro, fotos e músculo trabalhado.
+- Botão **?** em cada exercício: como regular o aparelho, postura e o que evitar.
 - Registro de cargas, histórico, progresso e sugestão para subir o peso.
 - Objetivo ajustável: hipertrofia, força ou condicionamento.
 

@@ -101,7 +101,7 @@ function cargaSugerida(id) {
 const nav = () => `<nav>${[['inicio', 'Início', 'casa'], ['biblioteca', 'Biblioteca', 'livro'], ['historico', 'Histórico', 'relogio'], ['progresso', 'Progresso', 'barras']]
   .map(([k, t, ic]) => `<button data-a="ir" data-v="${k}" ${tela === k ? 'aria-current="page"' : ''}>${icone(I[ic])}<span>${t}</span></button>`).join('')}</nav>`;
 
-const linha = (id, sub, direita) => `<li>${foto(id, 'mini')}<span>${CATALOGO[id].nome}<small>${sub}</small></span>${direita}</li>`;
+const linha = (id, sub, direita) => `<li><button class="ver" data-a="ajuda" data-v="${id}" aria-label="Dicas de ${CATALOGO[id].nome}">${foto(id, 'mini')}<b>?</b></button><span>${CATALOGO[id].nome}<small>${sub}</small></span>${direita}</li>`;
 
 const TELAS = {
   entrada: () => `
@@ -158,7 +158,7 @@ const TELAS = {
     <div class="topo">${botaoIcone('ir', 'x', 'Sair do treino', 'inicio')}<strong>Exercício ${a.i + 1} de ${a.ids.length}</strong>${botaoIcone('substituirNoTreino', 'trocar', 'Substituir exercício', id)}</div>
     <div class="barra">${a.ids.map((x, i) => `<button data-a="passo" data-v="${i}" aria-label="Exercício ${i + 1}: ${CATALOGO[x].nome}" class="${i === a.i ? 'agora' : ''} ${a.series[x].every(s => s.ok) ? 'ok' : ''}"><span></span></button>`).join('')}</div>
     ${foto(id, 'grande')}
-    <div class="topo"><div><h1>${e.nome}</h1><p>${resumo(e)}</p></div>${boneco(e.m)}</div>
+    <div class="topo"><div class="nome"><h1>${e.nome}</h1><p>${resumo(e)}</p></div>${boneco(e.m)}<button class="duvida" data-a="ajuda" data-v="${id}" aria-label="Como regular e fazer ${e.nome}">?</button></div>
     ${sug ? `<p class="dica">Você fez todas as repetições. Tente ${kgTxt(sug)} kg.</p>` : ''}
     <div class="serie cab"><span></span><span>Peso (kg)</span><span>Repetições</span><span>Feito</span></div>
     ${l.map((s, i) => `<div class="serie" data-i="${i}">
@@ -291,7 +291,20 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); convite = e; 
 addEventListener('appinstalled', () => { convite = null; render(); });
 const botaoInstalar = () => instalado() ? '' : '<button class="sec" data-a="instalar">Instalar no celular</button>';
 
+// folha com as dicas, por cima da tela (o descanso continua contando)
+const folha = document.getElementById('ajuda');
+function ajuda(id) {
+  const [regular, postura, evite] = DICAS[id];
+  folha.innerHTML = `<div class="topo"><h2>${CATALOGO[id].nome}</h2><button class="ic" data-a="fecharAjuda" aria-label="Fechar">${icone(I.x)}</button></div>
+    ${foto(id, 'grande')}
+    <h3>Como regular</h3><p>${regular}</p><h3>Postura</h3><p>${postura}</p><h3>Evite</h3><p>${evite}</p>
+    <p class="nota">Sentiu dor na articulação? Pare e peça ajuda ao instrutor.</p>`;
+  folha.showModal();
+}
+
 const acoes = {
+  ajuda,
+  fecharAjuda: () => folha.close(),
   ir: v => ir(v),
   local: v => { S.local = v; salvar(); render(); },
   dia: v => { diaSel = Number(v); render(); },
