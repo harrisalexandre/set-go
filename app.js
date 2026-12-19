@@ -55,6 +55,7 @@ const I = {
 const foto = (id, cls) => {
   const rotulo = `role="img" aria-label="Execução: ${CATALOGO[id].nome}"`;
   if (S.plano !== 'fem') return `<div class="foto ${cls}" ${rotulo}><img src="img/${id}_0.jpg" alt="" loading="lazy"><img src="img/${id}_1.jpg" alt="" loading="lazy"></div>`;
+  if (cls === 'fundo' && !FOTOS_F.includes(id)) return `<div class="foto ${cls}"><img src="img/f/Goblet_Squat.jpg" alt=""></div>`;
   if (FOTOS_F.includes(id)) return `<div class="foto ${cls}" ${rotulo}><img src="img/f/${id}.jpg" alt="" loading="lazy"></div>`;
   return `<div class="foto sem ${cls}">${boneco(CATALOGO[id].m)}</div>`;
 };
